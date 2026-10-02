@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+crewai[google-genai]
+crewai-tools
+litellm
+supabase
+requests
+streamlit

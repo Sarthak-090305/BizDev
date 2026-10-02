@@ -1,0 +1,61 @@
+{
+  "id": "ZjTDte10wfhpQasV",
+  "name": "AI BizDev Agent",
+  "description": "6-stage AI BizDev pipeline: discovers leads via SerpAPI, researches each via Firecrawl, qualifies with LLM scoring, personalizes outreach emails, validates them against research before sending (guardrails), and dispatches via Gmail SMTP. All results saved to Supabase.",
+  "connections": {
+    "Start": { "main": [[{ "node": "Set Config", "type": "main", "index": 0 }]] },
+    "Set Config": { "main": [[{ "node": "Discover Leads", "type": "main", "index": 0 }]] },
+    "Discover Leads": { "main": [[{ "node": "Split Leads", "type": "main", "index": 0 }]] },
+    "Split Leads": { "main": [[{ "node": "Loop Over Leads", "type": "main", "index": 0 }]] },
+    "Research Lead": { "main": [[{ "node": "Qualify Lead", "type": "main", "index": 0 }]] },
+    "Qualify Lead": { "main": [[{ "node": "Is Qualified?", "type": "main", "index": 0 }]] },
+    "Is Qualified?": {
+      "main": [
+        [{ "node": "Personalize Lead", "type": "main", "index": 0 }],
+        [{ "node": "Save Rejected Lead", "type": "main", "index": 0 }]
+      ]
+    },
+    "Personalize Lead": { "main": [[{ "node": "Validate Lead", "type": "main", "index": 0 }]] },
+    "Validate Lead": { "main": [[{ "node": "Is Valid?", "type": "main", "index": 0 }]] },
+    "Is Valid?": {
+      "main": [
+        [{ "node": "Send Email", "type": "main", "index": 0 }],
+        [{ "node": "Save Validation Failed Lead", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Email": { "main": [[{ "node": "Save Sent Lead", "type": "main", "index": 0 }]] },
+    "Save Sent Lead": { "main": [[{ "node": "Loop Over Leads", "type": "main", "index": 0 }]] },
+    "Save Validation Failed Lead": { "main": [[{ "node": "Loop Over Leads", "type": "main", "index": 0 }]] },
+    "Loop Over Leads": {
+      "main": [
+        [{ "node": "Pipeline Complete", "type": "main", "index": 0 }],
+        [{ "node": "Research Lead", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Rejected Lead": { "main": [[{ "node": "Loop Over Leads", "type": "main", "index": 0 }]] }
+  },
+  "nodes": [
+    { "id": "ad05f24c-3895-4644-9114-0b58a680f9d4", "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [240, 300], "parameters": {} },
+    { "id": "932a0816-eadc-46dd-a77c-27cddcbbf594", "name": "Set Config", "type": "n8n-nodes-base.set", "typeVersion": 3.5, "position": [460, 300], "parameters": { "mode": "manual", "assignments": { "assignments": [
+      { "id": "goal", "name": "goal", "value": "Find AI startups in India that may need RAG or agentic AI consulting.", "type": "string" },
+      { "id": "max_results", "name": "max_results", "value": 5, "type": "number" },
+      { "id": "backend_url", "name": "backend_url", "value": "https://11d4-2409-40c1-46-5e8e-5d9e-6d6-eadd-fc43.ngrok-free.app", "type": "string" },
+      { "id": "recipient_email", "name": "recipient_email", "value": "bhupendradave098@gmail.com", "type": "string" },
+      { "id": "sender_context", "name": "sender_context", "value": "Independent AI engineer offering RAG pipeline design, agentic workflow development, and LLM integration consulting.", "type": "string" }
+    ] } } },
+    { "id": "4f413b6d-bbe5-470d-bbe7-ac38c39dfb63", "name": "Discover Leads", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.5, "position": [680, 300], "parameters": { "method": "POST", "url": "={{ $json.backend_url }}/discover", "sendBody": true, "contentType": "json", "specifyBody": "json", "jsonBody": "={{ { \"goal\": $json.goal, \"max_results\": $json.max_results } }}", "options": { "response": { "response": { "responseFormat": "json" } } } } },
+    { "id": "37e091b8-f2b9-4c62-a91d-4ebff48acd5b", "name": "Split Leads", "type": "n8n-nodes-base.splitOut", "typeVersion": 1, "position": [900, 300], "parameters": { "fieldToSplitOut": "leads", "include": "noOtherFields" } },
+    { "id": "4313b1f3-0180-4441-a342-8ae6aa644f03", "name": "Loop Over Leads", "type": "n8n-nodes-base.splitInBatches", "typeVersion": 3, "position": [1120, 300], "parameters": { "batchSize": 1 } },
+    { "id": "8c5376bd-e432-402a-bb91-e62c17b9167a", "name": "Research Lead", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.5, "position": [1340, 200], "parameters": { "method": "POST", "url": "={{ $(\"Set Config\").item.json.backend_url }}/research", "sendBody": true, "contentType": "json", "specifyBody": "json", "jsonBody": "={{ { \"lead\": $json } }}", "options": { "response": { "response": { "responseFormat": "json" } } } } },
+    { "id": "5129a424-3b57-40ee-a2ff-c2af9a93963b", "name": "Qualify Lead", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.5, "position": [1560, 200], "parameters": { "method": "POST", "url": "={{ $(\"Set Config\").item.json.backend_url }}/qualify", "sendBody": true, "contentType": "json", "specifyBody": "json", "jsonBody": "={{ { \"lead\": $json.lead } }}", "options": { "response": { "response": { "responseFormat": "json" } } } } },
+    { "id": "d6deebf3-4e32-4638-b1fa-d9df04238187", "name": "Is Qualified?", "type": "n8n-nodes-base.if", "typeVersion": 2.3, "position": [1780, 200], "parameters": { "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" }, "conditions": [ { "leftValue": "={{ $json.lead.status }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "qualified" } ], "combinator": "and" } } },
+    { "id": "0712e1e7-5b82-4239-8bdb-970653e0b198", "name": "Personalize Lead", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.5, "position": [2000, 100], "parameters": { "method": "POST", "url": "={{ $(\"Set Config\").item.json.backend_url }}/personalize", "sendBody": true, "contentType": "json", "specifyBody": "json", "jsonBody": "={{ { \"lead\": $json.lead, \"sender_context\": $(\"Set Config\").item.json.sender_context } }}", "options": { "response": { "response": { "responseFormat": "json" } } } } },
+    { "id": "6f42237e-7815-45f0-8172-d24433ffbd91", "name": "Validate Lead", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.5, "position": [2220, 100], "parameters": { "method": "POST", "url": "={{ $(\"Set Config\").item.json.backend_url }}/validate", "sendBody": true, "contentType": "json", "specifyBody": "json", "jsonBody": "={{ { \"lead\": $json.lead } }}", "options": { "response": { "response": { "responseFormat": "json" } } } } },
+    { "id": "d679a37f-8a4f-4c72-b68e-a4f55dd90062", "name": "Is Valid?", "type": "n8n-nodes-base.if", "typeVersion": 2.3, "position": [2440, 100], "parameters": { "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" }, "conditions": [ { "leftValue": "={{ String($json.lead.validated) }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "true" } ], "combinator": "and" } } },
+    { "id": "62c8e801-dee2-4486-9ea8-8b7e9edf80a7", "name": "Send Email", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.5, "position": [2660, 50], "parameters": { "method": "POST", "url": "={{ $(\"Set Config\").item.json.backend_url }}/send", "sendBody": true, "contentType": "json", "specifyBody": "json", "jsonBody": "={{ { \"lead\": $json.lead, \"recipient_email\": $(\"Set Config\").item.json.recipient_email } }}", "options": { "response": { "response": { "responseFormat": "json" } } } } },
+    { "id": "e036c4a9-17f0-4626-bec7-2353a2364577", "name": "Save Sent Lead", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.5, "position": [2880, 50], "parameters": { "method": "POST", "url": "={{ $(\"Set Config\").item.json.backend_url }}/save", "sendBody": true, "contentType": "json", "specifyBody": "json", "jsonBody": "={{ { \"lead\": $json.lead, \"goal\": $(\"Set Config\").item.json.goal } }}", "options": { "response": { "response": { "responseFormat": "json" } } } } },
+    { "id": "60377ce5-cd48-4e88-8da3-4639070444b0", "name": "Save Validation Failed Lead", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.5, "position": [2660, 200], "parameters": { "method": "POST", "url": "={{ $(\"Set Config\").item.json.backend_url }}/save", "sendBody": true, "contentType": "json", "specifyBody": "json", "jsonBody": "={{ { \"lead\": $json.lead, \"goal\": $(\"Set Config\").item.json.goal } }}", "options": { "response": { "response": { "responseFormat": "json" } } } } },
+    { "id": "b94f7868-9f2d-4b9f-b83e-5574f915f585", "name": "Save Rejected Lead", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.5, "position": [2000, 300], "parameters": { "method": "POST", "url": "={{ $(\"Set Config\").item.json.backend_url }}/save", "sendBody": true, "contentType": "json", "specifyBody": "json", "jsonBody": "={{ { \"lead\": $json.lead, \"goal\": $(\"Set Config\").item.json.goal } }}", "options": { "response": { "response": { "responseFormat": "json" } } } } },
+    { "id": "4bd6937f-f68b-4cd9-a799-67197e170cfa", "name": "Pipeline Complete", "type": "n8n-nodes-base.set", "typeVersion": 3.5, "position": [1340, 500], "parameters": { "mode": "manual", "assignments": { "assignments": [ { "id": "done", "name": "done", "value": true, "type": "boolean" } ] } } }
+  ]
+}
